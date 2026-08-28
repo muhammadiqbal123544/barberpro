@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crown & Blade — Barbershop Management & Booking Suite</title>
+  
+  <!-- Tailwind CSS & Google Fonts -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Cinzel:wght@600;700;900&display=swap" rel="stylesheet">
+  
+  <!-- Vue 3 CDN (Reactive Engine) -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Cinzel"', 'serif'],
+          },
+          colors: {
+            gold: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+            },
+            dark: {
+              800: '#18181b',
+              850: '#121215',
+              900: '#09090b',
+              950: '#040405',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    @media print {
+      body * { visibility: hidden; }
+      #printable-receipt, #printable-receipt * { visibility: visible; }
+      #printable-receipt { position: absolute; left: 0; top: 0; width: 100%; }
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+  </style>
+</head>
+
+<body class="bg-dark-950 text-zinc-100 font-sans antialiased min-h-screen">
+  <div id="app" class="flex flex-col min-h-screen">
+
+    <!-- TOP GLOBAL BAR -->
+    <header class="bg-dark-900 border-b border-zinc-800 sticky top-0 z-40">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-gold-600 to-amber-400 flex items-center justify-center text-dark-950 font-black text-xl shadow-lg shadow-gold-500/20">
+            ✂
+          </div>
+          <div>
+            <span class="font-display font-bold text-lg text-white tracking-wider uppercase">{{ settings.shopName }}</span>
+            <span class="hidden sm:inline-block ml-2 px-2 py-0.5 text-[10px] uppercase font-bold tracking-widest bg-zinc-800 text-gold-400 rounded-md border border-zinc-700">Commercial Pro</span>
+          </div>
+        </div>
+
+        <!-- Mode Switcher (Public Booking vs Owner Control Panel) -->
+        <div class="flex items-center gap-2">
+          <button 
+            @click="activeView = 'public'" 
+            :class="activeView === 'public' ? 'bg-gold-500 text-dark-950 font-bold shadow-md shadow-gold-500/20' : 'bg-zinc-800 text-zinc-300 hover:text-white'"
+            class="px-3.5 py-1.5 rounded-lg text-xs transition duration-150 flex items-center gap-1.5"
+          >
+            <span>🌐</span>
+            <span>Public Booking</span>
+          </button>
+
+          <button 
+            @click="activeView = 'admin'" 
+            :class="activeView === 'admin' ? 'bg-gold-500 text-dark-950 font-bold shadow-md shadow-gold-500/20' : 'bg-zinc-800 text-zinc-300 hover:text-white'"
+            class="px-3.5 py-1.5 rounded-lg text-xs transition duration-150 flex items-center gap-1.5"
+          >
+            <span>⚙️</span>
+            <span>Shop Admin Portal</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 1: PUBLIC CUSTOMER BOOKING FLOW -->
+    <!-- ========================================================== -->
+    <main v-if="activeView === 'public'" class="flex-1 py-8 px-4 sm:px-6 max-w-4xl mx-auto w-full">
+      <!-- Hero Banner -->
+      <div class="text-center mb-8">
+        <h1 class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">Book Your Grooming Experience</h1>
+        <p class="text-sm text-zinc-400 mt-2 max-w-md mx-auto">{{ settings.tagline }} — {{ settings.address }}</p>
+      </div>
+
+      <!-- Step Flow Wizard -->
+      <div class="bg-dark-900 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+        
+        <!-- Steps Breadcrumb -->
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-6 mb-8 text-xs font-semibold">
+          <div :class="bookingStep >= 1 ? 'text-gold-400' : 'text-zinc-500'" class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full border border-current flex items-center justify-center">1</span>
+            <span>Service</span>
+          </div>
+          <div class="flex-1 h-[1px] bg-zinc-800 mx-3"></div>
+          <div :class="bookingStep >= 2 ? 'text-gold-400' : 'text-zinc-500'" class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full border border-current flex items-center justify-center">2</span>
+            <span>Barber & Time</span>
+          </div>
+          <div class="flex-1 h-[1px] bg-zinc-800 mx-3"></div>
+          <div :class="bookingStep >= 3 ? 'text-gold-400' : 'text-zinc-500'" class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full border border-current flex items-center justify-center">3</span>
+            <span>Confirm</span>
+          </div>
+        </div>
+
+        <!-- STEP 1: Select Service -->
+        <div v-if="bookingStep === 1" class="space-y-4">
+          <h3 class="text-lg font-bold text-white mb-4">Choose a Service</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div 
+              v-for="service in services.filter(s => s.active)" 
+              :key="service.id"
+              @click="selectedService = service"
+              :class="selectedService?.id === service.id ? 'border-gold-500 bg-gold-500/10' : 'border-zinc-800 bg-dark-850 hover:border-zinc-700'"
+              class="p-4 rounded-xl border cursor-pointer transition flex flex-col justify-between"
+            >
+              <div>
+                <div class="flex justify-between items-start gap-2">
+                  <h4 class="font-bold text-white text-base">{{ service.name }}</h4>
+                  <span class="text-gold-400 font-bold font-mono">{{ formatCurrency(service.price) }}</span>
+                </div>
+                <p class="text-xs text-zinc-400 mt-1">{{ service.description }}</p>
+              </div>
+              <div class="mt-4 text-[11px] text-zinc-500 font-medium">⏱ {{ service.duration }} mins duration</div>
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-6">
+            <button 
+              :disabled="!selectedService"
+              @click="bookingStep = 2" 
+              class="px-6 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 disabled:opacity-40 text-dark-950 font-bold text-sm transition"
+            >
+              Next: Select Barber & Schedule
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 2: Select Barber, Date & Slot -->
+        <div v-if="bookingStep === 2" class="space-y-6">
+          <!-- Barber Picker -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Select Barber</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div 
+                @click="selectedBarber = null"
+                :class="selectedBarber === null ? 'border-gold-500 bg-gold-500/10' : 'border-zinc-800 bg-dark-850'"
+                class="p-3.5 rounded-xl border text-center cursor-pointer transition"
+              >
+                <div class="text-sm font-bold text-white">First Available</div>
+                <div class="text-[11px] text-zinc-400">Fastest booking</div>
+              </div>
+              <div 
+                v-for="barber in barbers.filter(b => b.active)" 
+                :key="barber.id"
+                @click="selectedBarber = barber"
+                :class="selectedBarber?.id === barber.id ? 'border-gold-500 bg-gold-500/10' : 'border-zinc-800 bg-dark-850'"
+                class="p-3.5 rounded-xl border text-center cursor-pointer transition"
+              >
+                <div class="text-sm font-bold text-white">{{ barber.name }}</div>
+                <div class="text-[11px] text-gold-400">{{ barber.specialty }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Date Picker -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Select Date</label>
+            <input 
+              type="date" 
+              v-model="bookingDate" 
+              :min="todayDateStr"
+              class="w-full bg-dark-850 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-gold-500"
+            />
+          </div>
+
+          <!-- Time Slots -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Available Time Slots</label>
+            <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-48 overflow-y-auto">
+              <button 
+                v-for="slot in availableTimeSlots" 
+                :key="slot"
+                @click="bookingTime = slot"
+                :class="bookingTime === slot ? 'bg-gold-500 text-dark-950 font-bold border-gold-400' : 'bg-dark-850 text-zinc-300 border-zinc-800 hover:border-zinc-700'"
+                class="py-2 px-3 rounded-lg text-xs font-mono border transition text-center"
+              >
+                {{ slot }}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex justify-between items-center pt-4 border-t border-zinc-800">
+            <button @click="bookingStep = 1" class="text-xs text-zinc-400 hover:text-white">Back</button>
+            <button 
+              :disabled="!bookingDate || !bookingTime"
+              @click="bookingStep = 3" 
+              class="px-6 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 disabled:opacity-40 text-dark-950 font-bold text-sm transition"
+            >
+              Next: Your Contact Details
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 3: Client Info & Submit -->
+        <div v-if="bookingStep === 3" class="space-y-5">
+          <div class="bg-dark-850 p-4 rounded-xl border border-zinc-800 space-y-2 text-xs">
+            <div class="flex justify-between"><span class="text-zinc-400">Service:</span><span class="font-bold text-white">{{ selectedService.name }} ({{ formatCurrency(selectedService.price) }})</span></div>
+            <div class="flex justify-between"><span class="text-zinc-400">Barber:</span><span class="font-bold text-white">{{ selectedBarber ? selectedBarber.name : 'Any Available Barber' }}</span></div>
+            <div class="flex justify-between"><span class="text-zinc-400">When:</span><span class="font-bold text-gold-400">{{ bookingDate }} at {{ bookingTime }}</span></div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1">Your Full Name</label>
+              <input type="text" v-model="customerForm.name" placeholder="John Doe" class="w-full bg-dark-850 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1">Phone Number (SMS Confirmation)</label>
+              <input type="tel" v-model="customerForm.phone" placeholder="+1 (555) 000-1234" class="w-full bg-dark-850 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 uppercase mb-1">Notes / Preferences</label>
+              <input type="text" v-model="customerForm.notes" placeholder="Low skin fade, beard oil only, etc." class="w-full bg-dark-850 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold-500" />
+            </div>
+          </div>
+
+          <div class="flex justify-between items-center pt-4 border-t border-zinc-800">
+            <button @click="bookingStep = 2" class="text-xs text-zinc-400 hover:text-white">Back</button>
+            <button 
+              :disabled="!customerForm.name || !customerForm.phone"
+              @click="completePublicBooking" 
+              class="px-8 py-3 rounded-xl bg-gold-500 hover:bg-gold-400 disabled:opacity-40 text-dark-950 font-bold text-sm shadow-lg shadow-gold-500/20 transition"
+            >
+              Confirm Appointment
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 4: Success Ticket Modal -->
+        <div v-if="bookingStep === 4" class="text-center py-6 space-y-5">
+          <div class="w-16 h-16 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center justify-center mx-auto text-2xl">
+            ✓
+          </div>
+          <div>
+            <h3 class="text-2xl font-bold text-white">Booking Confirmed!</h3>
+            <p class="text-xs text-zinc-400 mt-1">Ticket #{{ lastConfirmedApt.id }} has been registered.</p>
+          </div>
+
+          <div class="bg-dark-850 border border-zinc-800 rounded-xl p-4 text-xs text-left max-w-sm mx-auto space-y-2">
+            <div><span class="text-zinc-500">Customer:</span> <strong class="text-white">{{ lastConfirmedApt.customerName }}</strong></div>
+            <div><span class="text-zinc-500">Service:</span> <strong class="text-white">{{ lastConfirmedApt.serviceName }}</strong></div>
+            <div><span class="text-zinc-500">Barber:</span> <strong class="text-white">{{ lastConfirmedApt.barberName }}</strong></div>
+            <div><span class="text-zinc-500">Time:</span> <strong class="text-gold-400">{{ lastConfirmedApt.date }} @ {{ lastConfirmedApt.time }}</strong></div>
+          </div>
+
+          <button @click="resetBookingFlow" class="px-6 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-white">
+            Book Another Appointment
+          </button>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 2: SHOP OWNER & MANAGER CONTROL CENTER -->
+    <!-- ========================================================== -->
+    <div v-if="activeView === 'admin'" class="flex-1 flex flex-col md:flex-row">
+      
+      <!-- Admin Sidebar Navigation -->
+      <aside class="w-full md:w-64 bg-dark-900 border-r border-zinc-800 p-4 shrink-0 flex flex-col justify-between">
+        <div class="space-y-1">
+          <div class="text-[10px] uppercase font-bold tracking-widest text-zinc-500 px-3 py-2">Management Menu</div>
+          
+          <button 
+            v-for="tab in adminTabs" 
+            :key="tab.id"
+            @click="currentAdminTab = tab.id"
+            :class="currentAdminTab === tab.id ? 'bg-gold-500 text-dark-950 font-bold shadow-md shadow-gold-500/10' : 'text-zinc-400 hover:text-white hover:bg-dark-850'"
+            class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center gap-3 transition"
+          >
+            <span>{{ tab.icon }}</span>
+            <span>{{ tab.name }}</span>
+          </button>
+        </div>
+
+        <!-- Quick Walk-in Button -->
+        <div class="pt-6 border-t border-zinc-800 mt-6 space-y-2">
+          <button 
+            @click="openWalkinModal = true"
+            class="w-full py-2.5 px-3 bg-gradient-to-r from-gold-600 to-amber-500 hover:from-gold-500 hover:to-amber-400 text-dark-950 font-bold rounded-xl text-xs shadow-lg shadow-gold-500/20 transition flex items-center justify-center gap-2"
+          >
+            <span>⚡</span>
+            <span>+ Quick Walk-in</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Admin Main Content Area -->
+      <section class="flex-1 p-6 sm:p-8 bg-dark-950 overflow-y-auto max-w-7xl">
+        
+        <!-- TAB 1: OVERVIEW DASHBOARD -->
+        <div v-if="currentAdminTab === 'dashboard'" class="space-y-8">
+          <div>
+            <h2 class="text-2xl font-bold font-display text-white">Business Dashboard</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Real-time revenue, chairs, and appointments pulse.</p>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-dark-900 border border-zinc-800 p-5 rounded-2xl">
+              <span class="text-xs text-zinc-400 uppercase font-semibold">Today's Revenue</span>
+              <p class="text-2xl font-bold text-gold-400 font-mono mt-2">{{ formatCurrency(stats.todayRevenue) }}</p>
+            </div>
+            <div class="bg-dark-900 border border-zinc-800 p-5 rounded-2xl">
+              <span class="text-xs text-zinc-400 uppercase font-semibold">Today's Bookings</span>
+              <p class="text-2xl font-bold text-white font-mono mt-2">{{ stats.todayAppointmentsCount }}</p>
+            </div>
+            <div class="bg-dark-900 border border-zinc-800 p-5 rounded-2xl">
+              <span class="text-xs text-zinc-400 uppercase font-semibold">Total Clients</span>
+              <p class="text-2xl font-bold text-white font-mono mt-2">{{ customers.length }}</p>
+            </div>
+            <div class="bg-dark-900 border border-zinc-800 p-5 rounded-2xl">
+              <span class="text-xs text-zinc-400 uppercase font-semibold">Active Barbers</span>
+              <p class="text-2xl font-bold text-emerald-400 font-mono mt-2">{{ barbers.filter(b=>b.active).length }}</p>
+            </div>
+          </div>
+
+          <!-- Today's Queue Live View -->
+          <div class="bg-dark-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
+            <div class="p-4 sm:p-5 border-b border-zinc-800 flex justify-between items-center">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                Today's Appointment Queue
+              </h3>
+              <span class="text-xs font-mono text-zinc-400">{{ todayDateStr }}</span>
+            </div>
+
+            <div v-if="todayAppointments.length === 0" class="p-8 text-center text-xs text-zinc-500">
+              No appointments scheduled for today yet. Use "+ Quick Walk-in" to add one.
+            </div>
+
+            <div v-else class="divide-y divide-zinc-800">
+              <div v-for="apt in todayAppointments" :key="apt.id" class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-dark-850/50 transition">
+                <div class="flex items-center gap-4">
+                  <div class="w-14 text-center font-mono text-xs font-bold text-gold-400 bg-zinc-800/80 py-1.5 rounded-lg">
+                    {{ apt.time }}
+                  </div>
+                  <div>
+                    <h4 class="text-sm font-bold text-white">{{ apt.customerName }} <span class="text-xs font-normal text-zinc-400">({{ apt.customerPhone }})</span></h4>
+                    <p class="text-xs text-zinc-400">{{ apt.serviceName }} • <span class="text-zinc-300">Barber: {{ apt.barberName }}</span></p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 self-end sm:self-auto">
+                  <span :class="getStatusBadgeClass(apt.status)" class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                    {{ apt.status }}
+                  </span>
+                  
+                  <select 
+                    v-model="apt.status" 
+                    @change="saveToStorage"
+                    class="bg-dark-850 border border-zinc-700 text-xs text-zinc-300 rounded-lg px-2 py-1 focus:outline-none"
+                  >
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="In Chair">In Chair</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+
+                  <button @click="openCheckoutModal(apt)" class="px-3 py-1 bg-gold-500/20 hover:bg-gold-500/30 text-gold-400 border border-gold-500/30 rounded-lg text-xs font-semibold">
+                    Checkout / POS
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: APPOINTMENT SCHEDULE & CALENDAR -->
+        <div v-if="currentAdminTab === 'appointments'" class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold font-display text-white">All Appointments</h2>
+              <p class="text-xs text-zinc-400 mt-0.5">Filter, manage, and edit booking records.</p>
+            </div>
+            <button @click="openWalkinModal = true" class="px-4 py-2 bg-gold-500 text-dark-950 font-bold rounded-xl text-xs">
+              + New Appointment
+            </button>
+          </div>
+
+          <!-- Appointments Table -->
+          <div class="bg-dark-900 border border-zinc-800 rounded-2xl overflow-x-auto shadow-sm">
+            <table class="w-full text-left text-xs text-zinc-300">
+              <thead class="bg-dark-850 text-zinc-400 uppercase text-[10px] font-bold border-b border-zinc-800">
+                <tr>
+                  <th class="p-4">Date & Time</th>
+                  <th class="p-4">Client</th>
+                  <th class="p-4">Service</th>
+                  <th class="p-4">Barber</th>
+                  <th class="p-4">Price</th>
+                  <th class="p-4">Status</th>
+                  <th class="p-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-zinc-800">
+                <tr v-for="apt in appointments" :key="apt.id" class="hover:bg-dark-850/40">
+                  <td class="p-4 font-mono font-medium text-white">{{ apt.date }} @ {{ apt.time }}</td>
+                  <td class="p-4">
+                    <div class="font-bold text-white">{{ apt.customerName }}</div>
+                    <div class="text-[10px] text-zinc-500">{{ apt.customerPhone }}</div>
+                  </td>
+                  <td class="p-4">{{ apt.serviceName }}</td>
+                  <td class="p-4 text-zinc-300">{{ apt.barberName }}</td>
+                  <td class="p-4 font-mono text-gold-400 font-semibold">{{ formatCurrency(apt.price) }}</td>
+                  <td class="p-4">
+                    <span :class="getStatusBadgeClass(apt.status)" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase">
+                      {{ apt.status }}
+                    </span>
+                  </td>
+                  <td class="p-4 text-right">
+                    <button @click="deleteAppointment(apt.id)" class="text-rose-400 hover:text-rose-300 text-xs">Delete</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: POINT OF SALE (POS) QUICK BILLING -->
+        <div v-if="currentAdminTab === 'pos'" class="space-y-6">
+          <div>
+            <h2 class="text-2xl font-bold font-display text-white">Point of Sale (POS)</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Quick cashier checkout, receipt generator, and payment recording.</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left 2 Cols: Item / Service Catalog -->
+            <div class="lg:col-span-2 space-y-4">
+              <h3 class="text-sm font-bold uppercase text-zinc-400 tracking-wider">Tap Service to Add to Bill</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <button 
+                  v-for="srv in services.filter(s=>s.active)" 
+                  :key="srv.id"
+                  @click="addPosItem(srv)"
+                  class="p-4 bg-dark-900 border border-zinc-800 hover:border-gold-500 rounded-xl text-left transition group"
+                >
+                  <div class="text-xs font-bold text-white group-hover:text-gold-400">{{ srv.name }}</div>
+                  <div class="text-xs font-mono text-gold-400 font-bold mt-2">{{ formatCurrency(srv.price) }}</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right 1 Col: Bill Summary -->
+            <div class="bg-dark-900 border border-zinc-800 p-6 rounded-2xl space-y-5">
+              <h3 class="text-sm font-bold text-white border-b border-zinc-800 pb-3">Current Bill</h3>
+              
+              <!-- Assign Barber -->
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Serving Barber</label>
+                <select v-model="posBarberId" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2 text-xs text-white">
+                  <option v-for="b in barbers" :value="b.id">{{ b.name }} ({{ b.commissionRate }}% comm.)</option>
+                </select>
+              </div>
+
+              <!-- Item list -->
+              <div class="space-y-2 min-h-28 max-h-48 overflow-y-auto">
+                <div v-if="posItems.length === 0" class="text-center text-xs text-zinc-500 py-6">Cart is empty</div>
+                <div v-for="(item, idx) in posItems" :key="idx" class="flex justify-between items-center text-xs bg-dark-850 p-2 rounded-lg">
+                  <span class="text-white">{{ item.name }}</span>
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-gold-400">{{ formatCurrency(item.price) }}</span>
+                    <button @click="posItems.splice(idx, 1)" class="text-rose-400">✕</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Calculations -->
+              <div class="border-t border-zinc-800 pt-3 space-y-1.5 text-xs">
+                <div class="flex justify-between text-zinc-400"><span>Subtotal:</span><span class="font-mono text-white">{{ formatCurrency(posSubtotal) }}</span></div>
+                <div class="flex justify-between text-zinc-400"><span>Tax ({{ settings.taxRate }}%):</span><span class="font-mono text-white">{{ formatCurrency(posTax) }}</span></div>
+                <div class="flex justify-between text-base font-bold text-white pt-2 border-t border-zinc-800">
+                  <span>Total Due:</span>
+                  <span class="text-gold-400 font-mono">{{ formatCurrency(posTotal) }}</span>
+                </div>
+              </div>
+
+              <button 
+                :disabled="posItems.length === 0"
+                @click="completePosTransaction"
+                class="w-full py-3 bg-gold-500 hover:bg-gold-400 disabled:opacity-40 text-dark-950 font-bold rounded-xl text-xs shadow-lg shadow-gold-500/20 transition"
+              >
+                Charge & Print Receipt
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: BARBERS & COMMISSION MANAGEMENT -->
+        <div v-if="currentAdminTab === 'barbers'" class="space-y-6">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="text-2xl font-bold font-display text-white">Barbers & Staff</h2>
+              <p class="text-xs text-zinc-400 mt-0.5">Manage shop barbers, specializations, and payout rates.</p>
+            </div>
+            <button @click="openBarberModal = true" class="px-4 py-2 bg-gold-500 text-dark-950 font-bold rounded-xl text-xs">
+              + Add Barber
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div v-for="barber in barbers" :key="barber.id" class="bg-dark-900 border border-zinc-800 p-5 rounded-2xl space-y-4">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-full bg-zinc-800 border border-gold-500/30 text-gold-400 font-bold flex items-center justify-center text-sm">
+                    {{ barber.name.slice(0, 2).toUpperCase() }}
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-white text-sm">{{ barber.name }}</h3>
+                    <p class="text-[11px] text-gold-400">{{ barber.specialty }}</p>
+                  </div>
+                </div>
+                <span :class="barber.active ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border-rose-500/20'" class="px-2 py-0.5 rounded text-[10px] font-bold border">
+                  {{ barber.active ? 'Active' : 'Off-duty' }}
+                </span>
+              </div>
+
+              <div class="text-xs space-y-1.5 text-zinc-400 pt-2 border-t border-zinc-800">
+                <div class="flex justify-between"><span>Phone:</span><span class="text-white">{{ barber.phone }}</span></div>
+                <div class="flex justify-between"><span>Commission Rate:</span><span class="text-gold-400 font-bold">{{ barber.commissionRate }}%</span></div>
+              </div>
+
+              <div class="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+                <button @click="toggleBarberStatus(barber)" class="text-xs text-zinc-400 hover:text-white">
+                  {{ barber.active ? 'Disable' : 'Enable' }}
+                </button>
+                <button @click="deleteBarber(barber.id)" class="text-xs text-rose-400 hover:text-rose-300 ml-2">Delete</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: SERVICES & PRICING -->
+        <div v-if="currentAdminTab === 'services'" class="space-y-6">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="text-2xl font-bold font-display text-white">Services & Prices</h2>
+              <p class="text-xs text-zinc-400 mt-0.5">Customize your haircuts, beard trims, and grooming packages.</p>
+            </div>
+            <button @click="openServiceModal = true" class="px-4 py-2 bg-gold-500 text-dark-950 font-bold rounded-xl text-xs">
+              + Add Service
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div v-for="srv in services" :key="srv.id" class="bg-dark-900 border border-zinc-800 p-5 rounded-2xl flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-start">
+                  <h3 class="font-bold text-white text-sm">{{ srv.name }}</h3>
+                  <span class="font-mono text-gold-400 font-bold">{{ formatCurrency(srv.price) }}</span>
+                </div>
+                <p class="text-xs text-zinc-400 mt-2">{{ srv.description }}</p>
+                <div class="text-[11px] text-zinc-500 mt-3">⏱ Duration: {{ srv.duration }} mins</div>
+              </div>
+
+              <div class="flex justify-end pt-4 border-t border-zinc-800 mt-4">
+                <button @click="deleteService(srv.id)" class="text-xs text-rose-400 hover:text-rose-300">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 6: CUSTOMER CRM DIRECTORY -->
+        <div v-if="currentAdminTab === 'customers'" class="space-y-6">
+          <div>
+            <h2 class="text-2xl font-bold font-display text-white">Client Directory</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Client contact history, repeat counts, and profile records.</p>
+          </div>
+
+          <div class="bg-dark-900 border border-zinc-800 rounded-2xl overflow-x-auto shadow-sm">
+            <table class="w-full text-left text-xs text-zinc-300">
+              <thead class="bg-dark-850 text-zinc-400 uppercase text-[10px] font-bold border-b border-zinc-800">
+                <tr>
+                  <th class="p-4">Client Name</th>
+                  <th class="p-4">Phone</th>
+                  <th class="p-4">Total Visits</th>
+                  <th class="p-4">Notes</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-zinc-800">
+                <tr v-for="cust in customers" :key="cust.id" class="hover:bg-dark-850/40">
+                  <td class="p-4 font-bold text-white">{{ cust.name }}</td>
+                  <td class="p-4 font-mono text-zinc-400">{{ cust.phone }}</td>
+                  <td class="p-4 font-bold text-gold-400 font-mono">{{ cust.visits || 1 }}</td>
+                  <td class="p-4 text-zinc-400 text-xs">{{ cust.notes || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 7: SETTINGS & WHITE-LABEL BRANDING -->
+        <div v-if="currentAdminTab === 'settings'" class="max-w-2xl space-y-6">
+          <div>
+            <h2 class="text-2xl font-bold font-display text-white">Shop Settings & White-labeling</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">Customize shop details, currency, tax, and export database backup.</p>
+          </div>
+
+          <div class="bg-dark-900 border border-zinc-800 p-6 rounded-2xl space-y-4">
+            <div>
+              <label class="block text-xs font-bold uppercase text-zinc-300 mb-1">Barbershop Brand Name</label>
+              <input type="text" v-model="settings.shopName" @input="saveToStorage" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-gold-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-zinc-300 mb-1">Marketing Tagline</label>
+              <input type="text" v-model="settings.tagline" @input="saveToStorage" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-gold-500 focus:outline-none">
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-zinc-300 mb-1">Currency Symbol</label>
+                <input type="text" v-model="settings.currency" @input="saveToStorage" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-gold-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-zinc-300 mb-1">Sales Tax (%)</label>
+                <input type="number" v-model.number="settings.taxRate" @input="saveToStorage" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-gold-500 focus:outline-none">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-zinc-300 mb-1">Shop Address & Phone</label>
+              <input type="text" v-model="settings.address" @input="saveToStorage" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-gold-500 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- Data Backup Export / Reset -->
+          <div class="bg-dark-900 border border-zinc-800 p-6 rounded-2xl space-y-3">
+            <h3 class="text-sm font-bold text-white">Database Backup & Client Transfer</h3>
+            <p class="text-xs text-zinc-400">Download the complete store database in JSON format or restore data when transferring to a buyer.</p>
+            <div class="flex gap-3 pt-2">
+              <button @click="exportDatabase" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white rounded-lg">
+                ⬇ Export Database (JSON)
+              </button>
+              <button @click="resetToFactory" class="px-4 py-2 bg-rose-950/50 hover:bg-rose-900/50 text-rose-400 border border-rose-900/50 text-xs font-bold rounded-lg">
+                Factory Reset Data
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MODALS: WALK-IN / ADD BARBER / ADD SERVICE / INVOICE PRINT -->
+    <!-- ========================================================== -->
+
+    <!-- Quick Walk-in Modal -->
+    <div v-if="openWalkinModal" class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm">
+      <div class="bg-dark-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+        <h3 class="text-lg font-bold text-white">Register Walk-in Client</h3>
+        
+        <div>
+          <label class="block text-xs text-zinc-400 uppercase font-semibold mb-1">Client Name</label>
+          <input type="text" v-model="walkinForm.name" placeholder="Client Name" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 uppercase font-semibold mb-1">Client Phone</label>
+          <input type="tel" v-model="walkinForm.phone" placeholder="+1..." class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 uppercase font-semibold mb-1">Service</label>
+          <select v-model="walkinForm.serviceId" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+            <option v-for="s in services" :value="s.id">{{ s.name }} ({{ formatCurrency(s.price) }})</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 uppercase font-semibold mb-1">Assign Barber</label>
+          <select v-model="walkinForm.barberId" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+            <option v-for="b in barbers" :value="b.id">{{ b.name }}</option>
+          </select>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-zinc-800">
+          <button @click="openWalkinModal = false" class="text-xs text-zinc-400 hover:text-white">Cancel</button>
+          <button @click="saveWalkin" class="px-4 py-2 bg-gold-500 text-dark-950 font-bold text-xs rounded-lg">Add to Queue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Barber Modal -->
+    <div v-if="openBarberModal" class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm">
+      <div class="bg-dark-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+        <h3 class="text-lg font-bold text-white">Add Team Member</h3>
+        <input type="text" v-model="newBarber.name" placeholder="Full Name" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        <input type="text" v-model="newBarber.specialty" placeholder="Specialty (e.g. Master Fade Artist)" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        <input type="tel" v-model="newBarber.phone" placeholder="Phone Number" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        <input type="number" v-model.number="newBarber.commissionRate" placeholder="Commission % (e.g. 60)" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        <div class="flex justify-end gap-3 pt-3">
+          <button @click="openBarberModal = false" class="text-xs text-zinc-400">Cancel</button>
+          <button @click="saveNewBarber" class="px-4 py-2 bg-gold-500 text-dark-950 font-bold text-xs rounded-lg">Save Barber</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Service Modal -->
+    <div v-if="openServiceModal" class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm">
+      <div class="bg-dark-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+        <h3 class="text-lg font-bold text-white">Create Service Item</h3>
+        <input type="text" v-model="newService.name" placeholder="Service Name (e.g. Beard Trim & Steam)" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        <input type="text" v-model="newService.description" placeholder="Description" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        <div class="grid grid-cols-2 gap-3">
+          <input type="number" v-model.number="newService.price" placeholder="Price" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+          <input type="number" v-model.number="newService.duration" placeholder="Duration (Mins)" class="w-full bg-dark-850 border border-zinc-700 rounded-lg p-2.5 text-xs text-white">
+        </div>
+        <div class="flex justify-end gap-3 pt-3">
+          <button @click="openServiceModal = false" class="text-xs text-zinc-400">Cancel</button>
+          <button @click="saveNewService" class="px-4 py-2 bg-gold-500 text-dark-950 font-bold text-xs rounded-lg">Save Service</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRINTABLE POS RECEIPT -->
+    <div id="printable-receipt" v-if="lastReceipt" class="hidden text-black bg-white p-8 max-w-sm mx-auto font-mono text-xs leading-relaxed">
+      <div class="text-center pb-4 border-b border-dashed border-gray-400">
+        <h2 class="text-base font-bold uppercase">{{ settings.shopName }}</h2>
+        <p>{{ settings.address }}</p>
+        <p>Receipt Ref: #{{ lastReceipt.id }}</p>
+        <p>{{ lastReceipt.date }}</p>
+      </div>
+
+      <div class="py-4 border-b border-dashed border-gray-400 space-y-1">
+        <div v-for="item in lastReceipt.items" class="flex justify-between">
+          <span>{{ item.name }}</span>
+          <span>{{ formatCurrency(item.price) }}</span>
+        </div>
+      </div>
+
+      <div class="py-4 space-y-1">
+        <div class="flex justify-between"><span>Subtotal:</span><span>{{ formatCurrency(lastReceipt.subtotal) }}</span></div>
+        <div class="flex justify-between"><span>Tax:</span><span>{{ formatCurrency(lastReceipt.tax) }}</span></div>
+        <div class="flex justify-between font-bold text-sm pt-2"><span>Total Paid:</span><span>{{ formatCurrency(lastReceipt.total) }}</span></div>
+      </div>
+
+      <div class="text-center pt-4 border-t border-dashed border-gray-400 text-[10px]">
+        <p>Thank you for choosing {{ settings.shopName }}!</p>
+        <p>Book your next cut online anytime.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- APPLICATION VUE LOGIC -->
+  <script>
+    const { createApp, ref, computed, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        // App State
+        const activeView = ref('public'); // 'public' | 'admin'
+        const currentAdminTab = ref('dashboard');
+        
+        // Settings State
+        const settings = ref({
+          shopName: 'Crown & Blade Barbers',
+          tagline: 'Premium Grooming for Gentlemen',
+          address: '452 Lexington Ave, New York, NY',
+          currency: '$',
+          taxRate: 8,
+        });
+
+        // Default Seed Data
+        const defaultBarbers = [
+          { id: 1, name: 'Marcus Sterling', specialty: 'Skin Fades & Hot Towel Shave', phone: '+1 (555) 349-1100', commissionRate: 60, active: true },
+          { id: 2, name: 'Elena Vance', specialty: 'Scissor Texturing & Beard Design', phone: '+1 (555) 890-2211', commissionRate: 60, active: true },
+          { id: 3, name: 'Tariq Al-Mansoor', specialty: 'Traditional Razor Shaves', phone: '+1 (555) 777-3344', commissionRate: 65, active: true },
+        ];
+
+        const defaultServices = [
+          { id: 1, name: 'Executive Haircut & Style', description: 'Precision scissor/clipper cut with hot lather neck shave & styling.', price: 45, duration: 35, active: true },
+          { id: 2, name: 'Beard Sculpt & Razor Edge', description: 'Beard shaping, organic oil treatment, and hot towel razor line.', price: 30, duration: 25, active: true },
+          { id: 3, name: 'The Royal Combo (Cut + Beard)', description: 'Full haircut, beard sculpt, deep scalp massage & charcoal mask.', price: 70, duration: 60, active: true },
+          { id: 4, name: 'Traditional Hot Towel Shave', description: 'Triple lather, essential oils, straight razor shave & cold towel.', price: 40, duration: 30, active: true }
+        ];
+
+        const todayDateStr = new Date().toISOString().split('T')[0];
+
+        const defaultAppointments = [
+          { id: 101, customerName: 'Alexander Hayes', customerPhone: '+1 (555) 019-2834', serviceName: 'The Royal Combo (Cut + Beard)', barberName: 'Marcus Sterling', date: todayDateStr, time: '11:00 AM', price: 70, status: 'In Chair' },
+          { id: 102, customerName: 'David K.', customerPhone: '+1 (555) 443-9821', serviceName: 'Executive Haircut & Style', barberName: 'Elena Vance', date: todayDateStr, time: '02:00 PM', price: 45, status: 'Confirmed' }
+        ];
+
+        const defaultCustomers = [
+          { id: 1, name: 'Alexander Hayes', phone: '+1 (555) 019-2834', visits: 5, notes: 'Prefers matte clay finish' },
+          { id: 2, name: 'David K.', phone: '+1 (555) 443-9821', visits: 2, notes: 'Sensitive skin' }
+        ];
+
+        // Reactive DB
+        const barbers = ref(defaultBarbers);
+        const services = ref(defaultServices);
+        const appointments = ref(defaultAppointments);
+        const customers = ref(defaultCustomers);
+
+        // Public Booking State
+        const bookingStep = ref(1);
+        const selectedService = ref(null);
+        const selectedBarber = ref(null);
+        const bookingDate = ref(todayDateStr);
+        const bookingTime = ref('');
+        const customerForm = ref({ name: '', phone: '', notes: '' });
+        const lastConfirmedApt = ref({});
+
+        // Time slots
+        const availableTimeSlots = [
+          '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
+          '12:00 PM', '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM', '03:00 PM',
+          '03:30 PM', '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM', '06:00 PM'
+        ];
+
+        // POS State
+        const posItems = ref([]);
+        const posBarberId = ref(1);
+        const lastReceipt = ref(null);
+
+        // Modals
+        const openWalkinModal = ref(false);
+        const openBarberModal = ref(false);
+        const openServiceModal = ref(false);
+
+        const walkinForm = ref({ name: '', phone: '', serviceId: 1, barberId: 1 });
+        const newBarber = ref({ name: '', specialty: '', phone: '', commissionRate: 60 });
+        const newService = ref({ name: '', description: '', price: 35, duration: 30 });
+
+        // Admin Tabs
+        const adminTabs = [
+          { id: 'dashboard', name: 'Dashboard', icon: '📊' },
+          { id: 'appointments', name: 'Appointments', icon: '📅' },
+          { id: 'pos', name: 'Point of Sale (POS)', icon: '💳' },
+          { id: 'barbers', name: 'Barbers & Staff', icon: '💈' },
+          { id: 'services', name: 'Services Menu', icon: '✂️' },
+          { id: 'customers', name: 'Clients (CRM)', icon: '👥' },
+          { id: 'settings', name: 'Settings & Brand', icon: '⚙️' },
+        ];
+
+        // Storage Persistence
+        const saveToStorage = () => {
+          localStorage.setItem('crown_blade_barbers', JSON.stringify(barbers.value));
+          localStorage.setItem('crown_blade_services', JSON.stringify(services.value));
+          localStorage.setItem('crown_blade_appointments', JSON.stringify(appointments.value));
+          localStorage.setItem('crown_blade_customers', JSON.stringify(customers.value));
+          localStorage.setItem('crown_blade_settings', JSON.stringify(settings.value));
+        };
+
+        const loadFromStorage = () => {
+          const b = localStorage.getItem('crown_blade_barbers');
+          const s = localStorage.getItem('crown_blade_services');
+          const a = localStorage.getItem('crown_blade_appointments');
+          const c = localStorage.getItem('crown_blade_customers');
+          const st = localStorage.getItem('crown_blade_settings');
+
+          if (b) barbers.value = JSON.parse(b);
+          if (s) services.value = JSON.parse(s);
+          if (a) appointments.value = JSON.parse(a);
+          if (c) customers.value = JSON.parse(c);
+          if (st) settings.value = JSON.parse(st);
+        };
+
+        onMounted(() => {
+          loadFromStorage();
+        });
+
+        // Computeds
+        const todayAppointments = computed(() => {
+          return appointments.value.filter(a => a.date === todayDateStr);
+        });
+
+        const stats = computed(() => {
+          const todayRev = todayAppointments.value
+            .filter(a => a.status === 'Completed' || a.status === 'In Chair' || a.status === 'Confirmed')
+            .reduce((sum, item) => sum + item.price, 0);
+
+          return {
+            todayRevenue: todayRev,
+            todayAppointmentsCount: todayAppointments.value.length,
+          };
+        });
+
+        const posSubtotal = computed(() => posItems.value.reduce((acc, i) => acc + i.price, 0));
+        const posTax = computed(() => Math.round((posSubtotal.value * (settings.value.taxRate / 100)) * 100) / 100);
+        const posTotal = computed(() => posSubtotal.value + posTax.value);
+
+        // Helper formatters
+        const formatCurrency = (val) => `${settings.value.currency}${Number(val).toFixed(2)}`;
+
+        const getStatusBadgeClass = (status) => {
+          switch(status) {
+            case 'Confirmed': return 'bg-blue-500/10 text-blue-400 border border-blue-500/20';
+            case 'In Chair': return 'bg-amber-500/10 text-amber-400 border border-amber-500/20';
+            case 'Completed': return 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+            case 'Cancelled': return 'bg-rose-500/10 text-rose-400 border border-rose-500/20';
+            default: return 'bg-zinc-800 text-zinc-300';
+          }
+        };
+
+        // Actions: Public Booking
+        const completePublicBooking = () => {
+          const newApt = {
+            id: Math.floor(1000 + Math.random() * 9000),
+            customerName: customerForm.value.name,
+            customerPhone: customerForm.value.phone,
+            serviceName: selectedService.value.name,
+            barberName: selectedBarber.value ? selectedBarber.value.name : 'First Available',
+            date: bookingDate.value,
+            time: bookingTime.value,
+            price: selectedService.value.price,
+            status: 'Confirmed',
+            notes: customerForm.value.notes
+          };
+
+          appointments.value.unshift(newApt);
+
+          // Update/Add Customer Record
+          const existingCust = customers.value.find(c => c.phone === customerForm.value.phone);
+          if (existingCust) {
+            existingCust.visits += 1;
+          } else {
+            customers.value.push({
+              id: Date.now(),
+              name: customerForm.value.name,
+              phone: customerForm.value.phone,
+              visits: 1,
+              notes: customerForm.value.notes
+            });
+          }
+
+          saveToStorage();
+          lastConfirmedApt.value = newApt;
+          bookingStep.value = 4;
+        };
+
+        const resetBookingFlow = () => {
+          bookingStep.value = 1;
+          selectedService.value = null;
+          selectedBarber.value = null;
+          bookingTime.value = '';
+          customerForm.value = { name: '', phone: '', notes: '' };
+        };
+
+        // Actions: POS
+        const addPosItem = (srv) => {
+          posItems.value.push({ ...srv });
+        };
+
+        const completePosTransaction = () => {
+          lastReceipt.value = {
+            id: Date.now().toString().slice(-6),
+            date: new Date().toLocaleString(),
+            items: [...posItems.value],
+            subtotal: posSubtotal.value,
+            tax: posTax.value,
+            total: posTotal.value,
+          };
+          
+          alert('Transaction completed successfully! Printing receipt...');
+          setTimeout(() => { window.print(); }, 300);
+          posItems.value = [];
+        };
+
+        const openCheckoutModal = (apt) => {
+          currentAdminTab.value = 'pos';
+          const matchService = services.value.find(s => s.name === apt.serviceName);
+          if (matchService) {
+            posItems.value = [{ ...matchService }];
+          }
+        };
+
+        // Walk-in
+        const saveWalkin = () => {
+          const srv = services.value.find(s => s.id === walkinForm.value.serviceId);
+          const brb = barbers.value.find(b => b.id === walkinForm.value.barberId);
+          
+          const newApt = {
+            id: Math.floor(1000 + Math.random() * 9000),
+            customerName: walkinForm.value.name || 'Walk-in Guest',
+            customerPhone: walkinForm.value.phone || 'N/A',
+            serviceName: srv ? srv.name : 'Haircut',
+            barberName: brb ? brb.name : 'Marcus Sterling',
+            date: todayDateStr,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            price: srv ? srv.price : 40,
+            status: 'In Chair',
+          };
+
+          appointments.value.unshift(newApt);
+          saveToStorage();
+          openWalkinModal.value = false;
+          walkinForm.value = { name: '', phone: '', serviceId: 1, barberId: 1 };
+        };
+
+        // CRUD Barbers & Services
+        const saveNewBarber = () => {
+          if (!newBarber.value.name) return;
+          barbers.value.push({ id: Date.now(), ...newBarber.value, active: true });
+          saveToStorage();
+          openBarberModal.value = false;
+          newBarber.value = { name: '', specialty: '', phone: '', commissionRate: 60 };
+        };
+
+        const toggleBarberStatus = (b) => {
+          b.active = !b.active;
+          saveToStorage();
+        };
+
+        const deleteBarber = (id) => {
+          if(confirm('Remove this barber?')) {
+            barbers.value = barbers.value.filter(b => b.id !== id);
+            saveToStorage();
+          }
+        };
+
+        const saveNewService = () => {
+          if (!newService.value.name) return;
+          services.value.push({ id: Date.now(), ...newService.value, active: true });
+          saveToStorage();
+          openServiceModal.value = false;
+          newService.value = { name: '', description: '', price: 35, duration: 30 };
+        };
+
+        const deleteService = (id) => {
+          if(confirm('Remove this service?')) {
+            services.value = services.value.filter(s => s.id !== id);
+            saveToStorage();
+          }
+        };
+
+        const deleteAppointment = (id) => {
+          appointments.value = appointments.value.filter(a => a.id !== id);
+          saveToStorage();
+        };
+
+        // Export Database
+        const exportDatabase = () => {
+          const fullData = {
+            settings: settings.value,
+            barbers: barbers.value,
+            services: services.value,
+            appointments: appointments.value,
+            customers: customers.value
+          };
+          const blob = new Blob([JSON.stringify(fullData, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${settings.value.shopName.replace(/\s+/g, '_')}_backup.json`;
+          a.click();
+        };
+
+        const resetToFactory = () => {
+          if (confirm('Warning: This will clear custom records and restore default dummy data.')) {
+            localStorage.clear();
+            location.reload();
+          }
+        };
+
+        return {
+          activeView,
+          currentAdminTab,
+          adminTabs,
+          settings,
+          barbers,
+          services,
+          appointments,
+          customers,
+          todayDateStr,
+          todayAppointments,
+          stats,
+          // Booking
+          bookingStep,
+          selectedService,
+          selectedBarber,
+          bookingDate,
+          bookingTime,
+          customerForm,
+          availableTimeSlots,
+          lastConfirmedApt,
+          completePublicBooking,
+          resetBookingFlow,
+          // POS
+          posItems,
+          posBarberId,
+          posSubtotal,
+          posTax,
+          posTotal,
+          addPosItem,
+          completePosTransaction,
+          openCheckoutModal,
+          lastReceipt,
+          // Modals
+          openWalkinModal,
+          openBarberModal,
+          openServiceModal,
+          walkinForm,
+          newBarber,
+          newService,
+          saveWalkin,
+          saveNewBarber,
+          toggleBarberStatus,
+          deleteBarber,
+          saveNewService,
+          deleteService,
+          deleteAppointment,
+          // Helpers
+          formatCurrency,
+          getStatusBadgeClass,
+          saveToStorage,
+          exportDatabase,
+          resetToFactory
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
